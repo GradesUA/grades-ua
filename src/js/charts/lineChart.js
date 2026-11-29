@@ -1,9 +1,14 @@
 import { tooltip, escapeHtml, formatPercent } from "./tooltip.js";
-import { t } from "../i18n.js";
+import { t, formatGrade, formatNumber } from "../i18n.js";
 
 const MARGIN = { top: 12, right: 24, bottom: 32, left: 48 };
 const DEGREE_COLOR = "var(--blue)";
 const HOVER_DISTANCE = 14;
+const METRICS = {
+    pass: { value: p => p.passRate, domain: [0, 1], tick: d3.format(".0%"), format: formatPercent },
+    fail: { value: p => p.failRate, domain: [0, 1], tick: d3.format(".0%"), format: formatPercent },
+    grade: { value: p => p.meanGrade, domain: [10, 20], tick: d => formatNumber(d), format: formatGrade },
+};
 
 // logic for the line chart is in src/js/metrics.js, this file is only for rendering
 export function createLineChart(container, { onHover = () => {}, onCourseClick = null } = {}) {
@@ -35,13 +40,17 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
         for (const series of seriesList().slice(1)) {
             const before = series.points.find(p => p.year === Math.floor(at));
             const after = series.points.find(p => p.year === Math.ceil(at));
-            if (!before || !after || before.passRate === null || after.passRate === null) continue;
-            const rate = before.passRate + (after.passRate - before.passRate) * (at - Math.floor(at));
+            const v0 = before && metric().value(before);
+            const v1 = after && metric().value(after);
+            if (v0 == null || v1 == null) continue;
+            const rate = v0 + (v1 - v0) * (at - Math.floor(at));
             const distance = Math.abs(y(rate) - pointerY);
             if (distance <= HOVER_DISTANCE && (!best || distance < best.distance)) best = { key: series.key, distance };
         }
         return best?.key ?? null;
     }
+
+    const metric = () => METRICS[current.metric] ?? METRICS.pass;
 
     // the average is drawn first so the course lines sit on top of it
     function seriesList() {
@@ -61,7 +70,9 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
         const { fromYear, toYear } = current;
         const xDomain = fromYear === toYear ? [fromYear - 0.5, toYear + 0.5] : [fromYear, toYear];
         const x = d3.scaleLinear().domain(xDomain).range([MARGIN.left, width - MARGIN.right]);
-        const y = d3.scaleLinear().domain([0, 1]).range([height - MARGIN.bottom, MARGIN.top]);
+        const { value, domain, tick, format } = metric();
+        const has = p => value(p) != null;
+        const y = d3.scaleLinear().domain(domain).range([height - MARGIN.bottom, MARGIN.top]);
         const years = d3.range(fromYear, toYear + 1);
         const tickStep = Math.max(1, Math.ceil(36 / ((width - MARGIN.left - MARGIN.right) / years.length)));
         const transition = svg.transition().duration(400);
@@ -73,9 +84,9 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
             .call(d3.axisBottom(x).tickValues(years.filter((_, i) => i % tickStep === 0))
                 .tickFormat(d3.format("d")).tickSizeOuter(0));
         yAxisGroup.attr("transform", `translate(${MARGIN.left},0)`)
-            .call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%")).tickSizeOuter(0));
+            .call(d3.axisLeft(y).ticks(5).tickFormat(tick).tickSizeOuter(0));
 
-        const line = d3.line().defined(d => d.passRate !== null).x(d => x(d.year)).y(d => y(d.passRate));
+        const line = d3.line().defined(has).x(d => x(d.year)).y(d => y(value(d)));
         seriesGroup.selectAll("g.series").data(seriesList(), d => d.key).join(
             enter => {
                 const g = enter.append("g").attr("class", "series");
@@ -89,8 +100,8 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
             g.select("path").style("stroke", d.color)
                 .attr("stroke-dasharray", d.dashed ? "6 4" : null)
                 .transition(transition).attr("d", line(d.points));
-            g.selectAll("circle").data(d.points.filter(p => p.passRate !== null), p => p.year).join("circle")
-                .attr("r", 3.5).style("fill", d.color).attr("cx", p => x(p.year)).attr("cy", p => y(p.passRate));
+            g.selectAll("circle").data(d.points.filter(has), p => p.year).join("circle")
+                .attr("r", 3.5).style("fill", d.color).attr("cx", p => x(p.year)).attr("cy", p => y(value(p)));
         }).order();
         applyHover();
 
@@ -106,14 +117,16 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
                     .attr("y1", MARGIN.top).attr("y2", height - MARGIN.bottom);
 
                 const rows = seriesList().map(series => ({ series, point: series.points.find(p => p.year === year) }));
-                focusGroup.selectAll("circle").data(rows.filter(r => r.point && r.point.passRate !== null), r => r.series.key)
+                focusGroup.selectAll("circle").data(rows.filter(r => r.point && has(r.point)), r => r.series.key)
                     .join("circle").attr("r", 6).style("fill", "var(--white)").attr("stroke-width", 2.5)
-                    .style("stroke", r => r.series.color).attr("cx", x(year)).attr("cy", r => y(r.point.passRate));
+                    .style("stroke", r => r.series.color).attr("cx", x(year)).attr("cy", r => y(value(r.point)));
 
                 tooltip.show(`<strong>${year}</strong>` + rows.map(({ series, point }) => `
                     <div class="${series.key === currentHover ? "tooltip-hovered" : ""}"><span class="swatch" style="background:${series.color}"></span>${escapeHtml(series.label)}:
-                    <b>${point && point.passRate !== null ? formatPercent(point.passRate) : t("line.noData")}</b>
-                    ${point && point.enrolled ? `<span class="muted">${t("line.enrolled", { n: point.enrolled })}</span>` : ""}</div>`).join("")
+                    <b>${point && has(point) ? format(value(point)) : t("line.noData")}</b>
+                    ${point && point.enrolled ? `<span class="muted">${point.meanGrade !== null && current.metric !== "grade"
+                        ? t("line.enrolledMean", { n: point.enrolled, grade: formatGrade(point.meanGrade) })
+                        : t("line.enrolled", { n: point.enrolled })}</span>` : ""}</div>`).join("")
                     + (near && onCourseClick ? `<div class="muted">${t(pointerType === "mouse" ? "line.openCourse" : "line.openCourseTouch")}</div>` : ""), event);
             })
             .on("pointerdown", event => { pointerType = event.pointerType || "mouse"; })

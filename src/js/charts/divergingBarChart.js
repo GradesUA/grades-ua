@@ -1,5 +1,5 @@
 import { tooltip, escapeHtml } from "./tooltip.js";
-import { t, formatNumber } from "../i18n.js";
+import { t, formatNumber, formatGrade } from "../i18n.js";
 
 const displayLabel = label => label === "Unknown" ? t("common.unknown") : label;
 
@@ -236,6 +236,7 @@ export function createDivergingBarChart(container, { onSelect } = {}) {
                     `<strong>${escapeHtml(displayLabel(d.label))}</strong>
                     ${t("diverging.approved")}: <b>${formatNumber(d.passPct, 1)}%</b> (${formatNumber(d.passed)})<br>
                     ${t("diverging.failed")}: <b>${formatNumber(d.failPct, 1)}%</b> (${formatNumber(d.failed)})<br>
+                    ${d.meanGrade !== null ? `${t("chart.meanGrade")}: <b>${formatGrade(d.meanGrade)}</b><br>` : ""}
                     <span class="muted">${t("diverging.total")}: ${formatNumber(d.total)}${onSelect ? ` · ${t("diverging.clickToFilter")}` : ""}</span>`,
                     event
                 );

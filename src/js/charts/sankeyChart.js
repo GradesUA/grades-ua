@@ -1,5 +1,5 @@
 import { tooltip, escapeHtml, formatPercent } from "./tooltip.js";
-import { t, formatNumber } from "../i18n.js";
+import { t, formatNumber, formatGrade } from "../i18n.js";
 
 const MARGIN = { top: 16, right: 16, bottom: 16, left: 16 };
 const NODE_COLORS = {
@@ -103,7 +103,8 @@ export function createSankeyChart(container) {
                 tooltip.show(
                     `<strong>${escapeHtml(nodeLabel(d.name))}</strong>
                      <div>${t("chart.enrolments")}: <b>${formatNumber(d.value)}</b></div>
-                     <div>${t("sankey.shareOfTotal")}: <b>${formatPercent(d.value / totalEnrolled)}</b></div>`,
+                     <div>${t("sankey.shareOfTotal")}: <b>${formatPercent(d.value / totalEnrolled)}</b></div>
+                     ${d.meanGrade != null ? `<div>${t("chart.meanGrade")}: <b>${formatGrade(d.meanGrade)}</b></div>` : ""}`,
                     event
                 );
             })

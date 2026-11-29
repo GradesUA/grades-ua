@@ -49,6 +49,7 @@ const STRINGS = {
     "common.clear": { en: "Clear", pt: "Limpar" },
     "chart.failRate": { en: "Failure rate", pt: "Taxa de reprovação" },
     "chart.passRate": { en: "Pass rate", pt: "Taxa de aprovação" },
+    "chart.meanGrade": { en: "Mean final grade (passed)", pt: "Nota final média (aprovados)" },
     "chart.enrolments": { en: "Enrolments", pt: "Inscrições" },
 
     // curricular bottlenecks
@@ -92,7 +93,14 @@ const STRINGS = {
         pt: "{n} unidades curriculares · aprovação em {phase} · {critical} críticas · volume mediano {median} inscrições · UC com menos de {min} inscrições ocultas",
     },
     "dm.lineTitle": { en: "Longitudinal Pass Rate", pt: "Taxa de Aprovação ao Longo do Tempo" },
-    "dm.lineTitleRange": { en: "Longitudinal Pass Rate ({from}-{to}, {phase})", pt: "Taxa de Aprovação ao Longo do Tempo ({from}-{to}, {phase})" },
+    "dm.lineTitleRange": { en: "{title} ({from}-{to}, {phase})", pt: "{title} ({from}-{to}, {phase})" },
+    "dm.lineTitle.pass": { en: "Longitudinal Pass Rate", pt: "Taxa de Aprovação ao Longo do Tempo" },
+    "dm.lineTitle.fail": { en: "Longitudinal Failure Rate", pt: "Taxa de Reprovação ao Longo do Tempo" },
+    "dm.lineTitle.grade": { en: "Mean Final Grade of Passed Students", pt: "Nota Final Média dos Aprovados" },
+    "dm.lineMetric": { en: "Metric shown in the trend chart", pt: "Métrica do gráfico de evolução" },
+    "dm.metric.pass": { en: "Pass rate", pt: "Aprovação" },
+    "dm.metric.fail": { en: "Failure rate", pt: "Reprovação" },
+    "dm.metric.grade": { en: "Mean grade", pt: "Nota média" },
     "dm.searchPlaceholder": { en: "Search course units to compare...", pt: "Pesquisar unidades curriculares para comparar..." },
     "dm.searchLabel": { en: "Search course units to add to the trend chart", pt: "Pesquisar unidades curriculares para adicionar ao gráfico de evolução" },
     "dm.hint": {
@@ -121,6 +129,7 @@ const STRINGS = {
     "line.noData": { en: "no data", pt: "sem dados" },
     "line.openCourse": { en: "Click the line to open this course in Exam Diagnostics", pt: "Clique na linha para abrir esta UC no Diagnóstico de Exames" },
     "line.openCourseTouch": { en: "Tap the line again to open this course in Exam Diagnostics", pt: "Toque novamente na linha para abrir esta UC no Diagnóstico de Exames" },
+    "line.enrolledMean": { en: "({n} enrolled · mean grade {grade})", pt: "({n} inscrições · nota média {grade})" },
     "line.enrolled": { en: "({n} enrolled)", pt: "({n} inscrições)" },
 
     // institutional & equity
@@ -208,6 +217,7 @@ export function formatNumber(value, digits = 0) {
 }
 
 export const formatPercent = value => `${formatNumber(value * 100, 1)}%`;
+export const formatGrade = value => formatNumber(value, 1);
 
 export function t(key, params = {}) {
     const text = STRINGS[key]?.[language] ?? STRINGS[key]?.en ?? key;

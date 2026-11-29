@@ -49,10 +49,13 @@ export function buildEnrolments(rows) {
     return result;
 }
 
+const meanPassedGrade = list => list.length > 0 ? d3.mean(list, e => e.finalGrade) : null;
+
 function summarize(enrolments, scope = "all") {
     const phases = PASS_SCOPES[scope];
     const enrolled = enrolments.length;
-    const passed = enrolments.reduce((n, e) => n + (phases.includes(e.passedIn) ? 1 : 0), 0);
+    const passedList = enrolments.filter(e => phases.includes(e.passedIn));
+    const passed = passedList.length;
     const passRate = enrolled > 0 ? passed / enrolled : null;
     return {
         enrolled,
@@ -60,6 +63,7 @@ function summarize(enrolments, scope = "all") {
         failed: enrolled - passed,
         passRate,
         failRate: passRate === null ? null : 1 - passRate,
+        meanGrade: meanPassedGrade(passedList),
     };
 }
 
@@ -89,12 +93,13 @@ export function computeSankeyFlow(rows, group = null) {
 
     let assessed = 0, neverAssessed = 0, passNormal = 0, notNormal = 0;
     let passResit = 0, finalFailure = 0;
+    const normalPasses = [], resitPasses = [];
     for (const e of enrolments) {
         if (!e.evaluated) { neverAssessed++; continue; }
         assessed++;
-        if (e.passedIn === PASSED_IN.NORMAL) { passNormal++; continue; }
+        if (e.passedIn === PASSED_IN.NORMAL) { passNormal++; normalPasses.push(e); continue; }
         notNormal++;
-        if (e.passedIn === PASSED_IN.RESIT) passResit++;
+        if (e.passedIn === PASSED_IN.RESIT) { passResit++; resitPasses.push(e); }
         else finalFailure++; // passes in later periods (dezembro, especial, semestral) land here
     }
 
@@ -102,9 +107,9 @@ export function computeSankeyFlow(rows, group = null) {
         { name: "Total Enrolled" }, // 0
         { name: "Attended / Evaluated" }, // 1
         { name: "Unassessed / Dropouts" }, // 2
-        { name: "Pass Normal" }, // 3
+        { name: "Pass Normal", meanGrade: meanPassedGrade(normalPasses) }, // 3
         { name: "Resit" }, // 4
-        { name: "Pass Resit" }, // 5
+        { name: "Pass Resit", meanGrade: meanPassedGrade(resitPasses) }, // 5
         { name: "Final Failure" }, // 6
     ];
     const links = [
@@ -122,17 +127,17 @@ export function computeSankeyFlow(rows, group = null) {
 export function computeDivergingEquity(rows, groupField = "regime") {
     const groups = d3.group(buildEnrolments(rows), e => e[groupField] || "Unknown");
     return Array.from(groups, ([label, list]) => {
-        const { enrolled, passed, failed } = summarize(list);
+        const { enrolled, passed, failed, meanGrade } = summarize(list);
         const passPct = (passed / enrolled) * 100;
-        return { label, total: enrolled, passed, failed, passPct, failPct: 100 - passPct };
+        return { label, total: enrolled, passed, failed, passPct, failPct: 100 - passPct, meanGrade };
     }).sort((a, b) => a.label.localeCompare(b.label, "pt"));
 }
 
 // course regence
 const OUTCOMES = [
-    { label: "Pass Normal", test: e => e.passedIn === PASSED_IN.NORMAL },
-    { label: "Pass Resit", test: e => e.passedIn === PASSED_IN.RESIT },
-    { label: "Pass Later Period", test: e => e.passedIn === PASSED_IN.LATER },
+    { label: "Pass Normal", passed: true, test: e => e.passedIn === PASSED_IN.NORMAL },
+    { label: "Pass Resit", passed: true, test: e => e.passedIn === PASSED_IN.RESIT },
+    { label: "Pass Later Period", passed: true, test: e => e.passedIn === PASSED_IN.LATER },
     { label: "Failed", test: e => e.evaluated && !e.passed },
     { label: "Never Assessed", test: e => !e.evaluated },
 ];
@@ -146,19 +151,26 @@ export function computeExamOutcomesByYear(rows, selectedYears) {
     const yearKeys = years.map(String);
     const yearSet = new Set(yearKeys);
 
-    const data = OUTCOMES.map(({ label }) => {
-        const row = { label, total: 0 };
+    const data = OUTCOMES.map(({ label, passed }) => {
+        const row = { label, total: 0, meanGrade: passed ? {} : null };
         yearKeys.forEach(k => { row[k] = 0; });
         return row;
     });
+    const gradeSums = OUTCOMES.map(() => ({}));
 
     for (const e of enrolments) {
         const yKey = String(e.year);
         if (!yearSet.has(yKey)) continue;
-        const bucket = data[OUTCOMES.findIndex(o => o.test(e))];
+        const index = OUTCOMES.findIndex(o => o.test(e));
+        const bucket = data[index];
         bucket[yKey] += 1;
         bucket.total += 1;
+        if (bucket.meanGrade) gradeSums[index][yKey] = (gradeSums[index][yKey] ?? 0) + e.finalGrade;
     }
+    data.forEach((row, index) => {
+        if (!row.meanGrade) return;
+        yearKeys.forEach(k => { row.meanGrade[k] = row[k] > 0 ? gradeSums[index][k] / row[k] : null; });
+    });
 
     return { data, keys: yearKeys };
 }

@@ -1234,3 +1234,33 @@ body.landing .lang-switch button.active {
         gap: 32px;
     }
 }
+
+.metric-switch {
+    display: inline-flex;
+    flex: none;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+.metric-switch button {
+    padding: 6px 12px;
+    border-radius: 0;
+    background: var(--white);
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.metric-switch button + button {
+    border-left: 1px solid var(--border-strong);
+}
+
+.metric-switch button:hover {
+    background-color: var(--white-gray);
+}
+
+.metric-switch button.active {
+    background-color: var(--accent-soft);
+    color: var(--accent-strong);
+}

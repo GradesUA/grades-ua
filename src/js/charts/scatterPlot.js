@@ -1,5 +1,5 @@
 import { tooltip, escapeHtml, formatPercent } from "./tooltip.js";
-import { t, formatNumber } from "../i18n.js";
+import { t, formatNumber, formatGrade } from "../i18n.js";
 
 const MARGIN = { top: 16, right: 24, bottom: 44, left: 52 };
 const POINT_COLOR = "var(--point)";
@@ -102,6 +102,7 @@ export function createScatterPlot(container, { onSelect, onHover = () => {} }) {
                     `<strong>${escapeHtml(d.course)}</strong>
                      <div>${t("chart.failRate")}: <b>${formatPercent(d.failRate)}</b></div>
                      <div>${t("chart.passRate")}: <b>${formatPercent(d.passRate)}</b></div>
+                     ${d.meanGrade !== null ? `<div>${t("chart.meanGrade")}: <b>${formatGrade(d.meanGrade)}</b></div>` : ""}
                      <div>${t("chart.enrolments")}: <b>${formatNumber(d.enrolled)}</b></div>
                      <div class="muted">${t(currentSelection.has(d.course) ? "scatter.clickRemove" : "scatter.clickAdd")}</div>`, event);
             })

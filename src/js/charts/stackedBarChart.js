@@ -1,5 +1,5 @@
 import { tooltip, escapeHtml } from "./tooltip.js";
-import { t, formatNumber, formatPercent } from "../i18n.js";
+import { t, formatNumber, formatPercent, formatGrade } from "../i18n.js";
 import { getTheme } from "../theme.js";
 
 const MARGIN = { right: 36, bottom: 28, left: 145 };
@@ -170,6 +170,7 @@ export function createStackedBarChart(container) {
                 tooltip.show(
                     `<strong>${escapeHtml(outcomeLabel(d.data.label))} · ${yearLabel}</strong>
                     ${t("stacked.segment", { n: segValue, share: yearShare, total: yearTotal })}
+                    ${d.data.meanGrade?.[d.key] != null ? `<br>${t("chart.meanGrade")}: <b>${formatGrade(d.data.meanGrade[d.key])}</b>` : ""}
                     <br><span class="muted">${t("stacked.rowTotal", { label: escapeHtml(outcomeLabel(d.data.label)), n: d.data.total })}</span>`,
                     event
                 );

@@ -4,7 +4,7 @@ import { computeCourseStats, computeYearlySeries, computeOverall } from "../metr
 import { createScatterPlot } from "../charts/scatterPlot.js";
 import { createLineChart } from "../charts/lineChart.js";
 import { escapeHtml } from "../charts/tooltip.js";
-import { t, formatNumber, formatPercent } from "../i18n.js";
+import { t, formatNumber, formatPercent, formatGrade } from "../i18n.js";
 import { onSettingsChange } from "../settings.js";
 
 const DEFAULT_DEPARTMENT = "deti";
@@ -21,6 +21,9 @@ const DEFAULT_PHASE = "all";
 const PHASES = ["all", "resit", "normal"];
 const phaseOptions = () => PHASES.map(value => ({ value, label: t(`dm.phase.${value}`) }));
 const phaseShort = phase => t(`dm.phaseShort.${phase}`);
+const DEFAULT_LINE_METRIC = "pass";
+const LINE_VALUE = { pass: p => p.passRate, fail: p => p.failRate, grade: p => p.meanGrade };
+const formatKpi = (metric, value) => metric === "grade" ? formatGrade(value) : `${Math.round(value * 100)}%`;
 
 export function initDegreeManagement() {
     const $ = id => document.getElementById(id);
@@ -31,13 +34,14 @@ export function initDegreeManagement() {
         courseBadge: $("course-count-badge"), scatterFooter: $("scatter-footer"),
         lineTitle: $("line-title"), kpiValue: $("kpi-value"), kpiLabel: $("kpi-label"), callout: $("trend-callout"),
         scatterStatus: $("scatter-status"),
+        lineMetric: $("line-metric"),
         search: $("course-search"), searchInput: $("course-search-input"), searchOptions: $("course-search-options"),
         chips: $("course-chips"),
     };
 
     const store = createStore({
         department: DEFAULT_DEPARTMENT, degree: "", cycle: "", yearFrom: null, yearTo: null, selectedCourses: NO_COURSES,
-        phase: DEFAULT_PHASE,
+        phase: DEFAULT_PHASE, lineMetric: DEFAULT_LINE_METRIC,
     });
 
     const scatter = createScatterPlot(elements.scatterBox, {
@@ -173,7 +177,7 @@ export function initDegreeManagement() {
     }
 
     function renderTrend(rows, stats, state) {
-        const { yearFrom, yearTo, selectedCourses, degree, phase } = state;
+        const { yearFrom, yearTo, selectedCourses, degree, phase, lineMetric } = state;
         const degreeLabel = t(degree ? "dm.degreeAverage" : "dm.departmentAverage");
         const degreePoints = computeYearlySeries(rows, yearFrom, yearTo, phase);
         const courses = selectedCourses.map(({ course, color }) => ({
@@ -181,14 +185,20 @@ export function initDegreeManagement() {
             points: computeYearlySeries(rows.filter(r => r.course === course), yearFrom, yearTo, phase),
         }));
 
-        elements.lineTitle.textContent = t("dm.lineTitleRange", { from: String(yearFrom), to: String(yearTo), phase: phaseShort(phase) });
-        line.update({ fromYear: yearFrom, toYear: yearTo, degree: { label: degreeLabel, points: degreePoints }, courses });
+        elements.lineTitle.textContent = t("dm.lineTitleRange", {
+            title: t(`dm.lineTitle.${lineMetric}`), from: String(yearFrom), to: String(yearTo), phase: phaseShort(phase),
+        });
+        line.update({ fromYear: yearFrom, toYear: yearTo, metric: lineMetric, degree: { label: degreeLabel, points: degreePoints }, courses });
+        d3.select(elements.lineMetric).selectAll("button")
+            .classed("active", function () { return this.dataset.metric === lineMetric; })
+            .attr("aria-pressed", function () { return String(this.dataset.metric === lineMetric); });
 
         // kpi follows the most recently added course, or the average when nothing is selected
         const focus = courses.at(-1);
         const shown = focus ? focus.points : degreePoints;
-        const latest = [...shown].reverse().find(p => p.passRate !== null);
-        elements.kpiValue.textContent = latest ? `${Math.round(latest.passRate * 100)}%` : "-";
+        const valueOf = LINE_VALUE[lineMetric];
+        const latest = [...shown].reverse().find(p => valueOf(p) != null);
+        elements.kpiValue.textContent = latest ? formatKpi(lineMetric, valueOf(latest)) : "-";
         elements.kpiLabel.textContent = latest
             ? `${focus?.label ?? degreeLabel} · ${latest.year}` : t("dm.noRange");
 
@@ -323,6 +333,13 @@ export function initDegreeManagement() {
         store.set({ yearFrom: from, yearTo: to });
         refresh();
     }
+    elements.lineMetric.addEventListener("click", event => {
+        const button = event.target.closest("button[data-metric]");
+        if (!button || button.dataset.metric === store.get().lineMetric) return;
+        store.set({ lineMetric: button.dataset.metric });
+        refresh();
+    });
+
     elements.phase.addEventListener("change", () => {
         store.set({ phase: elements.phase.value });
         refresh();
@@ -334,7 +351,7 @@ export function initDegreeManagement() {
     elements.reset.addEventListener("click", () => {
         setOptions(elements.phase, phaseOptions(), DEFAULT_PHASE);
         elements.searchInput.value = "";
-        store.set({ selectedCourses: NO_COURSES, phase: DEFAULT_PHASE });
+        store.set({ selectedCourses: NO_COURSES, phase: DEFAULT_PHASE, lineMetric: DEFAULT_LINE_METRIC });
         changeDepartment(DEFAULT_DEPARTMENT, { keepRange: false });
     });
 
