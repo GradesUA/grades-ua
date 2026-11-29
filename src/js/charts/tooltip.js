@@ -15,6 +15,12 @@ document.addEventListener("pointerdown", event => {
     if (event.pointerType !== "mouse" && element && !event.target.closest("svg")) element.style.opacity = "0";
 });
 
+window.addEventListener("scroll", () => {
+    if (element && element.style.opacity !== "0") {
+        element.style.opacity = "0";
+    }
+}, { passive: true, capture: true });
+
 export const tooltip = {
     show(html, event) {
         const el = ensureElement();
@@ -24,11 +30,27 @@ export const tooltip = {
     },
     move(event) {
         const el = ensureElement();
-        const margin = 14;
+        const margin = 12;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const isTouch = event.pointerType && event.pointerType !== "mouse";
+
         let x = event.clientX + margin;
-        let y = event.clientY + margin;
-        if (x + el.offsetWidth > window.innerWidth) x = event.clientX - el.offsetWidth - margin;
-        if (y + el.offsetHeight > window.innerHeight) y = event.clientY - el.offsetHeight - margin;
+        let y = isTouch
+            ? event.clientY - el.offsetHeight - 24
+            : event.clientY + margin;
+
+        if (x + el.offsetWidth + margin > vw) {
+            x = event.clientX - el.offsetWidth - margin;
+        }
+
+        if (y + el.offsetHeight + margin > vh) {
+            y = event.clientY - el.offsetHeight - margin;
+        }
+
+        x = Math.max(margin, Math.min(x, vw - el.offsetWidth - margin));
+        y = Math.max(margin, Math.min(y, vh - el.offsetHeight - margin));
+
         el.style.transform = `translate(${x}px, ${y}px)`;
     },
     hide() {
