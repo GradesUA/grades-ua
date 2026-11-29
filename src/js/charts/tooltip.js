@@ -33,19 +33,29 @@ export const tooltip = {
         const margin = 12;
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        const isTouch = event.pointerType && event.pointerType !== "mouse";
+        const isSmallOrTouch = vw <= 768
+            || (event.pointerType && event.pointerType !== "mouse")
+            || !window.matchMedia("(hover: hover)").matches;
 
-        let x = event.clientX + margin;
-        let y = isTouch
-            ? event.clientY - el.offsetHeight - 24
-            : event.clientY + margin;
+        let x, y;
 
-        if (x + el.offsetWidth + margin > vw) {
-            x = event.clientX - el.offsetWidth - margin;
-        }
+        if (isSmallOrTouch) {
+            x = event.clientX - el.offsetWidth / 2;
+            y = event.clientY - el.offsetHeight - 24;
 
-        if (y + el.offsetHeight + margin > vh) {
-            y = event.clientY - el.offsetHeight - margin;
+            if (y < margin) {
+                y = event.clientY + 28;
+            }
+        } else {
+            x = event.clientX + margin;
+            y = event.clientY + margin;
+
+            if (x + el.offsetWidth + margin > vw) {
+                x = event.clientX - el.offsetWidth - margin;
+            }
+            if (y + el.offsetHeight + margin > vh) {
+                y = event.clientY - el.offsetHeight - margin;
+            }
         }
 
         x = Math.max(margin, Math.min(x, vw - el.offsetWidth - margin));
