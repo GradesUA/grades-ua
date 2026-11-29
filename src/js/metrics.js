@@ -125,7 +125,8 @@ export function computeDivergingEquity(rows, groupField = "regime") {
         const { enrolled, passed, failed } = summarize(list);
         const passPct = (passed / enrolled) * 100;
         return { label, total: enrolled, passed, failed, passPct, failPct: 100 - passPct };
-    }).sort((a, b) => b.total - a.total);
+    }).sort((a, b) => a.label.localeCompare(b.label, "pt"));
+    // .sort((a, b) => b.total - a.total);
 }
 
 // course regence
