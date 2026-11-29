@@ -19,7 +19,8 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
 
     let current = null;
     let currentHover = null;
-
+    let pointerType = "mouse";
+    let armedCourse = null;
     // fade every line except the hovered course
     function applyHover() {
         seriesGroup.classed("is-hovering", currentHover !== null);
@@ -62,13 +63,14 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
         const x = d3.scaleLinear().domain(xDomain).range([MARGIN.left, width - MARGIN.right]);
         const y = d3.scaleLinear().domain([0, 1]).range([height - MARGIN.bottom, MARGIN.top]);
         const years = d3.range(fromYear, toYear + 1);
+        const tickStep = Math.max(1, Math.ceil(36 / ((width - MARGIN.left - MARGIN.right) / years.length)));
         const transition = svg.transition().duration(400);
 
         gridGroup.selectAll("line").data(y.ticks(5)).join("line")
             .attr("x1", MARGIN.left).attr("x2", width - MARGIN.right)
             .attr("y1", d => y(d)).attr("y2", d => y(d));
         xAxisGroup.attr("transform", `translate(0,${height - MARGIN.bottom})`)
-            .call(d3.axisBottom(x).tickValues(years.length > 12 ? years.filter((_, i) => i % 2 === 0) : years)
+            .call(d3.axisBottom(x).tickValues(years.filter((_, i) => i % tickStep === 0))
                 .tickFormat(d3.format("d")).tickSizeOuter(0));
         yAxisGroup.attr("transform", `translate(${MARGIN.left},0)`)
             .call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%")).tickSizeOuter(0));
@@ -112,11 +114,17 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
                     <div class="${series.key === currentHover ? "tooltip-hovered" : ""}"><span class="swatch" style="background:${series.color}"></span>${escapeHtml(series.label)}:
                     <b>${point && point.passRate !== null ? formatPercent(point.passRate) : t("line.noData")}</b>
                     ${point && point.enrolled ? `<span class="muted">${t("line.enrolled", { n: point.enrolled })}</span>` : ""}</div>`).join("")
-                    + (near && onCourseClick ? `<div class="muted">${t("line.openCourse")}</div>` : ""), event);
+                    + (near && onCourseClick ? `<div class="muted">${t(pointerType === "mouse" ? "line.openCourse" : "line.openCourseTouch")}</div>` : ""), event);
             })
+            .on("pointerdown", event => { pointerType = event.pointerType || "mouse"; })
             .on("click", event => {
                 const [pointerX, pointerY] = d3.pointer(event);
                 const near = nearestCourse(x, y, pointerX, pointerY);
+                if (pointerType !== "mouse" && near !== armedCourse) {
+                    armedCourse = near;
+                    return;
+                }
+                armedCourse = null;
                 if (near && onCourseClick) {
                     tooltip.hide();
                     onCourseClick(near);

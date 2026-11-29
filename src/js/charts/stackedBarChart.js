@@ -3,6 +3,8 @@ import { t, formatNumber, formatPercent } from "../i18n.js";
 import { getTheme } from "../theme.js";
 
 const MARGIN = { right: 36, bottom: 28, left: 145 };
+const COMPACT_WIDTH = 520;
+const LABEL_BLOCK = 16;
 // in dark mode the ramp runs dim to bright, so the newest year still stands out on the dark surface
 const RAMPS = {
     light: d3.interpolateLab("#84b9f3", "#0e3d7e"),
@@ -51,7 +53,8 @@ export function createStackedBarChart(container) {
         const probe = svg.append("text").attr("font-size", "12px").attr("font-weight", "600");
         const labelWidth = d3.max(data, d => probe.text(outcomeLabel(d.label)).node().getComputedTextLength()) ?? 0;
         probe.remove();
-        const left = Math.min(Math.max(MARGIN.left, labelWidth + 24), width * 0.45);
+        const compact = width < COMPACT_WIDTH;
+        const left = compact ? 8 : Math.min(Math.max(MARGIN.left, labelWidth + 24), width * 0.45);
 
         const innerW = Math.max(80, width - left - MARGIN.right);
         const innerH = Math.max(60, height - topMargin - MARGIN.bottom);
@@ -70,7 +73,7 @@ export function createStackedBarChart(container) {
         const y = d3.scaleBand()
             .domain(data.map(d => d.label))
             .range([0, innerH])
-            .padding(0.36);
+            .padding(compact ? 0.18 : 0.36);
 
         const color = d3.scaleOrdinal()
             .domain(keys)
@@ -126,17 +129,18 @@ export function createStackedBarChart(container) {
             .data(data)
             .join("text")
             .attr("class", "cat-label")
-            .attr("x", -12)
-            .attr("y", d => y(d.label) + y.bandwidth() / 2)
-            .attr("dy", "0.35em")
-            .attr("text-anchor", "end")
+            .attr("x", compact ? 0 : -12)
+            .attr("y", d => compact ? y(d.label) + 11 : y(d.label) + y.bandwidth() / 2)
+            .attr("dy", compact ? null : "0.35em")
+            .attr("text-anchor", compact ? "start" : "end")
             .attr("font-size", "12px")
             .attr("font-weight", "600")
             .style("fill", "var(--blue)")
             .text(d => outcomeLabel(d.label));
 
-        const barHeight = Math.min(y.bandwidth(), 38);
-        const yOffset = (y.bandwidth() - barHeight) / 2;
+        const labelBlock = compact ? LABEL_BLOCK : 0;
+        const barHeight = Math.max(6, Math.min(y.bandwidth() - labelBlock, compact ? 26 : 38));
+        const yOffset = labelBlock + (y.bandwidth() - labelBlock - barHeight) / 2;
 
         // stacked bars
         const layers = g.selectAll("g.layer")
@@ -181,7 +185,7 @@ export function createStackedBarChart(container) {
             .join("text")
             .attr("class", "total-label")
             .attr("x", d => x(d.total) + 8)
-            .attr("y", d => y(d.label) + y.bandwidth() / 2)
+            .attr("y", d => y(d.label) + yOffset + barHeight / 2)
             .attr("dy", "0.35em")
             .attr("font-size", "11.5px")
             .attr("font-weight", "700")

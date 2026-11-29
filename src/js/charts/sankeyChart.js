@@ -12,6 +12,8 @@ const NODE_COLORS = {
     "Final Failure": "#DC2626",
 };
 const DEFAULT_COLOR = "var(--blue)";
+const COMPACT_WIDTH = 560;
+const LEGEND_ROW = 17;
 // node names stay english internally and are translated only for display
 const nodeLabel = name => t(`sankey.${name}`);
 
@@ -21,6 +23,7 @@ export function createSankeyChart(container) {
     const linksGroup = svg.append("g").attr("fill", "none");
     const nodesGroup = svg.append("g");
     const labelsGroup = svg.append("g").attr("pointer-events", "none");
+    const legendGroup = svg.append("g").attr("pointer-events", "none");
     const emptyMessage = svg.append("text")
         .attr("class", "empty-message")
         .attr("text-anchor", "middle");
@@ -44,8 +47,12 @@ export function createSankeyChart(container) {
             linksGroup.selectAll("*").remove();
             nodesGroup.selectAll("*").remove();
             labelsGroup.selectAll("*").remove();
+            legendGroup.selectAll("*").remove();
             return;
         }
+
+        const compact = container.clientWidth < COMPACT_WIDTH;
+        const legendHeight = compact ? currentData.nodes.length * LEGEND_ROW + 10 : 0;
 
         const graph = {
             nodes: currentData.nodes.map(d => ({ ...d })),
@@ -55,7 +62,7 @@ export function createSankeyChart(container) {
         const sankey = d3.sankey()
             .nodeWidth(14)
             .nodePadding(14)
-            .extent([[MARGIN.left, MARGIN.top], [width - MARGIN.right, height - MARGIN.bottom]]);
+            .extent([[MARGIN.left, MARGIN.top], [width - MARGIN.right, height - MARGIN.bottom - legendHeight]]);
 
         const { nodes, links } = sankey(graph);
         const totalEnrolled = d3.sum(nodes.filter(n => n.targetLinks.length === 0), n => n.value) || 1;
@@ -104,7 +111,7 @@ export function createSankeyChart(container) {
             .on("mouseleave", () => tooltip.hide());
 
         labelsGroup.selectAll("text")
-            .data(nodes, d => d.name)
+            .data(compact ? [] : nodes, d => d.name)
             .join("text")
             .attr("class", "point-label")
             .attr("x", d => (d.x0 < width / 2 ? d.x1 + 6 : d.x0 - 6))
@@ -112,6 +119,19 @@ export function createSankeyChart(container) {
             .attr("dy", "0.35em")
             .attr("text-anchor", d => (d.x0 < width / 2 ? "start" : "end"))
             .text(d => `${nodeLabel(d.name)} (${formatNumber(d.value)})`);
+
+        const legendTop = height - MARGIN.bottom - legendHeight + 14;
+        const items = legendGroup.selectAll("g.legend-item")
+            .data(compact ? nodes : [], d => d.name)
+            .join(enter => {
+                const item = enter.append("g").attr("class", "legend-item");
+                item.append("rect").attr("width", 10).attr("height", 10).attr("rx", 2);
+                item.append("text").attr("class", "point-label").attr("x", 16).attr("y", 9);
+                return item;
+            })
+            .attr("transform", (_, i) => `translate(${MARGIN.left},${legendTop + i * LEGEND_ROW})`);
+        items.select("rect").style("fill", d => NODE_COLORS[d.name] || DEFAULT_COLOR);
+        items.select("text").text(d => `${nodeLabel(d.name)} (${formatNumber(d.value)})`);
     }
 
     new ResizeObserver(() => render()).observe(container);

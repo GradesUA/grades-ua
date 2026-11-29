@@ -4,6 +4,9 @@ import { t, formatNumber } from "../i18n.js";
 const displayLabel = label => label === "Unknown" ? t("common.unknown") : label;
 
 const MARGIN = { top: 28, right: 24, bottom: 24, left: 310 };
+const COMPACT_WIDTH = 520;
+const COMPACT_ROW = 40;
+const LABEL_BLOCK = 15;
 const COLOR_LEFT = "#e03030";  // Fail / Unassessed
 const COLOR_RIGHT = "#22C55E"; // Approved
 
@@ -47,9 +50,11 @@ export function createDivergingBarChart(container, { onSelect } = {}) {
     observer.observe(container);
 
     function render() {
-        const rect = container.getBoundingClientRect();
-        const width = rect.width;
-        const height = rect.height;
+        const width = container.getBoundingClientRect().width;
+        const compact = width < COMPACT_WIDTH;
+        const rowCount = currentData?.length ?? 0;
+        container.style.minHeight = compact && rowCount ? `${MARGIN.top + MARGIN.bottom + rowCount * COMPACT_ROW}px` : "";
+        const height = container.getBoundingClientRect().height;
         if (width <= 0 || height <= 0) return;
 
         svg.selectAll("*").remove();
@@ -64,8 +69,8 @@ export function createDivergingBarChart(container, { onSelect } = {}) {
             return;
         }
 
-        const leftMargin = Math.min(MARGIN.left, Math.max(130, width * 0.36));
-        const innerW = Math.max(120, width - leftMargin - MARGIN.right);
+        const leftMargin = compact ? 8 : Math.min(MARGIN.left, Math.max(130, width * 0.36));
+        const innerW = Math.max(120, width - leftMargin - (compact ? 8 : MARGIN.right));
         const innerH = height - MARGIN.top - MARGIN.bottom;
 
         const g = svg.append("g")
@@ -78,26 +83,27 @@ export function createDivergingBarChart(container, { onSelect } = {}) {
         const y = d3.scaleBand()
             .domain(currentData.map(d => d.label))
             .range([0, innerH])
-            .padding(0.32);
+            .padding(compact ? 0.1 : 0.32);
 
-        const barHeight = Math.min(y.bandwidth(), 32);
-        const yOffset = (y.bandwidth() - barHeight) / 2;
+        const labelBlock = compact ? LABEL_BLOCK : 0;
+        const barHeight = Math.max(6, Math.min(y.bandwidth() - labelBlock, compact ? 18 : 32));
+        const yOffset = labelBlock + (y.bandwidth() - labelBlock - barHeight) / 2;
         const centerX = x(0);
 
         g.append("text")
-            .attr("x", centerX - 8)
+            .attr("x", compact ? 0 : centerX - 8)
             .attr("y", -10)
-            .attr("text-anchor", "end")
-            .attr("font-size", "10.5px")
+            .attr("text-anchor", compact ? "start" : "end")
+            .attr("font-size", compact ? "10px" : "10.5px")
             .attr("font-weight", "700")
             .attr("fill", COLOR_LEFT)
             .text(t("diverging.fail"));
 
         g.append("text")
-            .attr("x", centerX + 8)
+            .attr("x", compact ? innerW : centerX + 8)
             .attr("y", -10)
-            .attr("text-anchor", "start")
-            .attr("font-size", "10.5px")
+            .attr("text-anchor", compact ? "end" : "start")
+            .attr("font-size", compact ? "10px" : "10.5px")
             .attr("font-weight", "700")
             .attr("fill", COLOR_RIGHT)
             .text(t("diverging.pass"));
@@ -131,15 +137,18 @@ export function createDivergingBarChart(container, { onSelect } = {}) {
             .style("stroke", "var(--accent-border)");
 
         // caption
-        const maxLabelWidth = leftMargin - 22;
-        rows.append("text")
-            .attr("x", -16)
-            .attr("y", yOffset + barHeight / 2)
-            .attr("dy", "0.35em")
-            .attr("text-anchor", "end")
+        const maxLabelWidth = compact ? innerW : leftMargin - 22;
+        const addCaptions = groups => groups.append("text")
+            .attr("x", compact ? 0 : -16)
+            .attr("y", compact ? 11 : yOffset + barHeight / 2)
+            .attr("dy", compact ? null : "0.35em")
+            .attr("text-anchor", compact ? "start" : "end")
             .attr("font-size", "10.5px")
             .attr("font-weight", d => d.label === selectedLabel ? "700" : "600")
             .style("fill", "var(--blue)")
+            .style("paint-order", compact ? "stroke" : null)
+            .style("stroke", compact ? "var(--white)" : null)
+            .style("stroke-width", compact ? "3px" : null)
             .each(function(d) {
                 const textEl = d3.select(this);
                 const suffix = ` (${formatNumber(d.total)})`;
@@ -151,6 +160,7 @@ export function createDivergingBarChart(container, { onSelect } = {}) {
                     textEl.text(`${label}…${suffix}`);
                 }
             });
+        if (!compact) addCaptions(rows);
 
         // left bar
         rows.append("path")
@@ -201,6 +211,13 @@ export function createDivergingBarChart(container, { onSelect } = {}) {
             .attr("y2", innerH)
             .style("stroke", "var(--blue)")
             .attr("stroke-width", 2);
+
+        if (compact) {
+            addCaptions(g.append("g").attr("pointer-events", "none")
+                .selectAll("g").data(currentData).join("g")
+                .attr("transform", d => `translate(0, ${y(d.label)})`)
+                .style("opacity", d => (!hasSelection || d.label === selectedLabel) ? 1 : 0.35));
+        }
 
         // tooltip
         rows.append("rect")

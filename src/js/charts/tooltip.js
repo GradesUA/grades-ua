@@ -11,6 +11,10 @@ function ensureElement() {
     return element;
 }
 
+document.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "mouse" && element && !event.target.closest("svg")) element.style.opacity = "0";
+});
+
 export const tooltip = {
     show(html, event) {
         const el = ensureElement();

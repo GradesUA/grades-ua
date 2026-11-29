@@ -1177,3 +1177,60 @@ body.landing .lang-switch button.active {
     background-color: var(--blue);
     color: var(--white);
 }
+
+@media (max-width: 700px) {
+    .main {
+        padding: 16px 12px 24px;
+    }
+
+    .top-bar-text h2 {
+        display: none;
+    }
+
+    .app-settings {
+        right: 12px;
+    }
+
+    .search-header h1 {
+        font-size: 22px;
+    }
+
+    .search-container {
+        padding: 14px;
+    }
+
+    .chart-card {
+        padding: 14px;
+    }
+
+    .card-header {
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+
+    .card-header .badge,
+    #sankey-badge {
+        max-width: 100%;
+    }
+
+    #scatter-chart {
+        min-height: 340px;
+    }
+
+    #line-chart {
+        min-height: 280px;
+    }
+
+    #sankey-chart {
+        min-height: 440px;
+    }
+
+    #exam-stacked-chart {
+        min-height: 360px;
+    }
+
+    .home {
+        padding: 56px 0 12px;
+        gap: 32px;
+    }
+}

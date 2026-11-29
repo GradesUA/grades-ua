@@ -120,6 +120,7 @@ const STRINGS = {
     "scatter.clickRemove": { en: "Click to remove from the trend chart", pt: "Clique para remover do gráfico de evolução" },
     "line.noData": { en: "no data", pt: "sem dados" },
     "line.openCourse": { en: "Click the line to open this course in Exam Diagnostics", pt: "Clique na linha para abrir esta UC no Diagnóstico de Exames" },
+    "line.openCourseTouch": { en: "Tap the line again to open this course in Exam Diagnostics", pt: "Toque novamente na linha para abrir esta UC no Diagnóstico de Exames" },
     "line.enrolled": { en: "({n} enrolled)", pt: "({n} inscrições)" },
 
     // institutional & equity
