@@ -44,7 +44,10 @@ export function initDegreeManagement() {
         onSelect: course => toggleCourse(course),
         onHover: course => setHover(course),
     });
-    const line = createLineChart(elements.lineBox, { onHover: course => setHover(course) });
+    const line = createLineChart(elements.lineBox, {
+        onHover: course => setHover(course),
+        onCourseClick: course => { location.hash = `#/course-regence?course=${encodeURIComponent(course)}`; },
+    });
 
     let departments = [];
     let departmentRows = [];

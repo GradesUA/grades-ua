@@ -6,7 +6,7 @@ const DEGREE_COLOR = "var(--blue)";
 const HOVER_DISTANCE = 14;
 
 // logic for the line chart is in src/js/metrics.js, this file is only for rendering
-export function createLineChart(container, { onHover = () => {} } = {}) {
+export function createLineChart(container, { onHover = () => {}, onCourseClick = null } = {}) {
     const root = d3.select(container);
     const svg = root.append("svg").attr("class", "chart-svg");
     const gridGroup = svg.append("g").attr("class", "grid");
@@ -96,7 +96,9 @@ export function createLineChart(container, { onHover = () => {} } = {}) {
             .attr("width", width - MARGIN.left - MARGIN.right).attr("height", height - MARGIN.top - MARGIN.bottom)
             .on("mousemove", event => {
                 const [pointerX, pointerY] = d3.pointer(event);
-                onHover(nearestCourse(x, y, pointerX, pointerY));
+                const near = nearestCourse(x, y, pointerX, pointerY);
+                onHover(near);
+                overlay.style("cursor", near && onCourseClick ? "pointer" : null);
                 const year = Math.min(toYear, Math.max(fromYear, Math.round(x.invert(pointerX))));
                 crosshair.style("display", null).attr("x1", x(year)).attr("x2", x(year))
                     .attr("y1", MARGIN.top).attr("y2", height - MARGIN.bottom);
@@ -109,7 +111,16 @@ export function createLineChart(container, { onHover = () => {} } = {}) {
                 tooltip.show(`<strong>${year}</strong>` + rows.map(({ series, point }) => `
                     <div class="${series.key === currentHover ? "tooltip-hovered" : ""}"><span class="swatch" style="background:${series.color}"></span>${escapeHtml(series.label)}:
                     <b>${point && point.passRate !== null ? formatPercent(point.passRate) : t("line.noData")}</b>
-                    ${point && point.enrolled ? `<span class="muted">${t("line.enrolled", { n: point.enrolled })}</span>` : ""}</div>`).join(""), event);
+                    ${point && point.enrolled ? `<span class="muted">${t("line.enrolled", { n: point.enrolled })}</span>` : ""}</div>`).join("")
+                    + (near && onCourseClick ? `<div class="muted">${t("line.openCourse")}</div>` : ""), event);
+            })
+            .on("click", event => {
+                const [pointerX, pointerY] = d3.pointer(event);
+                const near = nearestCourse(x, y, pointerX, pointerY);
+                if (near && onCourseClick) {
+                    tooltip.hide();
+                    onCourseClick(near);
+                }
             })
             .on("mouseleave", () => {
                 crosshair.style("display", "none");

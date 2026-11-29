@@ -35,7 +35,7 @@ const ROUTES = {
 let latestNavigation = 0;
 let currentRoute = null;
 
-async function loadPage(route) {
+async function loadPage({ route, params }) {
     const navigation = ++latestNavigation;
     const response = await fetch(`pages/${route.page}.html`);
 
@@ -56,7 +56,7 @@ async function loadPage(route) {
     document.getElementById("page-content").innerHTML = html;
     translateDom(document.getElementById("page-content"));
     currentRoute = route;
-    cleanupPage = route.init ? route.init() : null;
+    cleanupPage = route.init ? route.init(params) : null;
     // the landing page is full screen, without top bar or sidebar
     document.body.classList.toggle("landing", route.page === "home");
     closeSidebar();
@@ -72,15 +72,16 @@ async function loadPage(route) {
 }
 
 function routeFromHash() {
-    const slug = location.hash.replace(/^#\/?/, "");
+    const [slug, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
+    const params = new URLSearchParams(query);
 
     // unknown links fall back to the home page
     if (!(slug in ROUTES)) {
         history.replaceState(null, "", "#/home");
-        return ROUTES[""];
+        return { route: ROUTES[""], params };
     }
 
-    return ROUTES[slug];
+    return { route: ROUTES[slug], params };
 }
 
 window.addEventListener("hashchange", () => {

@@ -13,7 +13,8 @@ const normalizeText = str =>
         .replace(/[\u0300-\u036f]/g, "")
         .toLowerCase();
 
-export function initCourseRegence() {
+export function initCourseRegence(params = new URLSearchParams()) {
+    let pendingCourse = params.get("course") ?? "";
     const $ = id => document.getElementById(id);
     const elements = {
         courseBox: $("filter-course-box"),
@@ -87,6 +88,8 @@ export function initCourseRegence() {
     }
 
     function selectCourse(courseName) {
+        pendingCourse = "";
+        history.replaceState(null, "", courseName ? `#/course-regence?course=${encodeURIComponent(courseName)}` : "#/course-regence");
         elements.courseInput.value = courseName;
         elements.clearCourseBtn.hidden = !courseName;
         elements.courseBox.classList.remove("open");
@@ -229,6 +232,7 @@ export function initCourseRegence() {
     });
 
     elements.courseInput.addEventListener("input", () => {
+        pendingCourse = "";
         const val = elements.courseInput.value;
         elements.clearCourseBtn.hidden = !val;
         renderCourseDropdown(val);
@@ -247,8 +251,9 @@ export function initCourseRegence() {
     const onDocumentClick = e => {
         if (!e.target.closest("#filter-course-box")) {
             elements.courseBox.classList.remove("open");
-            elements.courseInput.value = store.get().course;
-            elements.clearCourseBtn.hidden = !store.get().course;
+            const shown = store.get().course || pendingCourse;
+            elements.courseInput.value = shown;
+            elements.clearCourseBtn.hidden = !shown;
         }
     };
     document.addEventListener("click", onDocumentClick);
@@ -311,6 +316,8 @@ export function initCourseRegence() {
 
     lockSecondaryFilters();
     setPlaceholder("cr.placeholderLoading");
+    elements.courseInput.value = pendingCourse;
+    elements.clearCourseBtn.hidden = !pendingCourse;
 
     const requestId = ++latestRequest;
     const coursesSet = new Set();
@@ -351,6 +358,10 @@ export function initCourseRegence() {
             if (!lists || requestId !== latestRequest) return;
             allRows = lists.flat();
             setPlaceholder("cr.placeholderReady");
+            if (pendingCourse && !store.get().course && availableCourses.includes(pendingCourse)) {
+                selectCourse(pendingCourse);
+                return;
+            }
             renderCourseDropdown(elements.courseInput.value);
             refresh();
         })
