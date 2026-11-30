@@ -128,6 +128,8 @@ const STRINGS = {
     "scatter.clickRemove": { en: "Click to remove from the trend chart", pt: "Clique para remover do gráfico de evolução" },
     "line.noData": { en: "no data", pt: "sem dados" },
     "line.openCourse": { en: "Click the line to open this course in Exam Diagnostics", pt: "Clique na linha para abrir esta UC no Diagnóstico de Exames" },
+    "line.openDepartment": { en: "Click the average line to open this department in Institutional & Equity", pt: "Clique na linha da média para abrir este departamento em Institucional e Equidade" },
+    "line.openDepartmentTouch": { en: "Tap the average line again to open this department in Institutional & Equity", pt: "Toque novamente na linha da média para abrir este departamento em Institucional e Equidade" },
     "line.openCourseTouch": { en: "Tap the line again to open this course in Exam Diagnostics", pt: "Toque novamente na linha para abrir esta UC no Diagnóstico de Exames" },
     "line.enrolledMean": { en: "({n} enrolled · mean grade {grade})", pt: "({n} inscrições · nota média {grade})" },
     "line.enrolled": { en: "({n} enrolled)", pt: "({n} inscrições)" },

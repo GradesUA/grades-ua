@@ -13,7 +13,9 @@ const METRICS = ["regime", "accessType"];
 const metricOptions = () => METRICS.map(value => ({ value, label: t(`qr.metric.${value}`) }));
 const groupLabel = label => label === "Unknown" ? t("common.unknown") : label;
 
-export function initQualityRetention() {
+export function initQualityRetention(params = new URLSearchParams()) {
+    const linkedDepartment = params.get("department") ?? "";
+    const linkedYear = params.get("year") ?? "";
     const $ = id => document.getElementById(id);
     const elements = {
         department: $("filter-department"),
@@ -93,8 +95,16 @@ export function initQualityRetention() {
         return departmentRows.filter(r => !year || String(r.year) === year);
     }
 
+    function syncLink() {
+        const { department, year } = store.get();
+        const query = new URLSearchParams({ department });
+        if (year) query.set("year", year);
+        history.replaceState(null, "", `#/quality-retention?${query}`);
+    }
+
     function refresh() {
         if (departmentRows.length === 0) return;
+        syncLink();
         const rows = filteredRows();
         const { metric } = store.get();
 
@@ -156,12 +166,15 @@ export function initQualityRetention() {
 
     loadDepartmentIndex()
         .then(index => {
+            const known = index.some(d => d.id === linkedDepartment);
+            const department = known ? linkedDepartment : DEFAULT_DEPARTMENT;
             setOptions(
                 elements.department,
                 index.map(d => ({ value: d.id, label: `${d.id.toUpperCase()} - ${d.name}` })),
-                DEFAULT_DEPARTMENT
+                department
             );
-            return changeDepartment(DEFAULT_DEPARTMENT, { keepFilters: false });
+            if (known && linkedYear) store.set({ year: linkedYear });
+            return changeDepartment(department, { keepFilters: known && !!linkedYear });
         })
         .catch(error => console.error(error));
 

@@ -51,6 +51,12 @@ export function initDegreeManagement() {
     const line = createLineChart(elements.lineBox, {
         onHover: course => setHover(course),
         onCourseClick: course => { location.hash = `#/course-regence?course=${encodeURIComponent(course)}`; },
+        onAverageClick: () => {
+            const { department, yearFrom, yearTo } = store.get();
+            const params = new URLSearchParams({ department });
+            if (yearFrom === yearTo) params.set("year", String(yearFrom));
+            location.hash = `#/quality-retention?${params}`;
+        },
     });
 
     let departments = [];

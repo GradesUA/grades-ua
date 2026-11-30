@@ -4,6 +4,8 @@ import { t, formatGrade, formatNumber } from "../i18n.js";
 const MARGIN = { top: 12, right: 24, bottom: 32, left: 48 };
 const DEGREE_COLOR = "var(--blue)";
 const HOVER_DISTANCE = 14;
+const AVERAGE_KEY = "__average";
+const AVERAGE_PENALTY = 4;
 const METRICS = {
     pass: { value: p => p.passRate, domain: [0, 1], tick: d3.format(".0%"), format: formatPercent },
     fail: { value: p => p.failRate, domain: [0, 1], tick: d3.format(".0%"), format: formatPercent },
@@ -11,7 +13,7 @@ const METRICS = {
 };
 
 // logic for the line chart is in src/js/metrics.js, this file is only for rendering
-export function createLineChart(container, { onHover = () => {}, onCourseClick = null } = {}) {
+export function createLineChart(container, { onHover = () => {}, onCourseClick = null, onAverageClick = null } = {}) {
     const root = d3.select(container);
     const svg = root.append("svg").attr("class", "chart-svg");
     const gridGroup = svg.append("g").attr("class", "grid");
@@ -34,18 +36,19 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
     }
 
     // course line closest to the pointer
-    function nearestCourse(x, y, pointerX, pointerY) {
-        const at = x.invert(pointerX);
+    function nearestSeries(x, y, pointerX, pointerY) {
+        const at = Math.min(current.toYear, Math.max(current.fromYear, x.invert(pointerX)));
         let best = null;
-        for (const series of seriesList().slice(1)) {
+        for (const series of seriesList()) {
             const before = series.points.find(p => p.year === Math.floor(at));
             const after = series.points.find(p => p.year === Math.ceil(at));
             const v0 = before && metric().value(before);
             const v1 = after && metric().value(after);
             if (v0 == null || v1 == null) continue;
             const rate = v0 + (v1 - v0) * (at - Math.floor(at));
-            const distance = Math.abs(y(rate) - pointerY);
-            if (distance <= HOVER_DISTANCE && (!best || distance < best.distance)) best = { key: series.key, distance };
+            const gap = Math.abs(y(rate) - pointerY);
+            const distance = gap + (series.key === AVERAGE_KEY ? AVERAGE_PENALTY : 0);
+            if (gap <= HOVER_DISTANCE && (!best || distance < best.distance)) best = { key: series.key, distance };
         }
         return best?.key ?? null;
     }
@@ -56,7 +59,7 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
     function seriesList() {
         const courses = current.courses ?? [];
         return [
-            { key: "__average", color: DEGREE_COLOR, dashed: courses.length > 0, ...current.degree },
+            { key: AVERAGE_KEY, color: DEGREE_COLOR, dashed: courses.length > 0, ...current.degree },
             ...courses.map(c => ({ key: c.label, dashed: false, ...c })),
         ];
     }
@@ -109,9 +112,11 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
             .attr("width", width - MARGIN.left - MARGIN.right).attr("height", height - MARGIN.top - MARGIN.bottom)
             .on("mousemove", event => {
                 const [pointerX, pointerY] = d3.pointer(event);
-                const near = nearestCourse(x, y, pointerX, pointerY);
-                onHover(near);
-                overlay.style("cursor", near && onCourseClick ? "pointer" : null);
+                const near = nearestSeries(x, y, pointerX, pointerY);
+                const onAverage = near === AVERAGE_KEY;
+                const hint = onAverage ? (onAverageClick && "line.openDepartment") : (near && onCourseClick && "line.openCourse");
+                onHover(onAverage ? null : near);
+                overlay.style("cursor", hint ? "pointer" : null);
                 const year = Math.min(toYear, Math.max(fromYear, Math.round(x.invert(pointerX))));
                 crosshair.style("display", null).attr("x1", x(year)).attr("x2", x(year))
                     .attr("y1", MARGIN.top).attr("y2", height - MARGIN.bottom);
@@ -127,18 +132,21 @@ export function createLineChart(container, { onHover = () => {}, onCourseClick =
                     ${point && point.enrolled ? `<span class="muted">${point.meanGrade !== null && current.metric !== "grade"
                         ? t("line.enrolledMean", { n: point.enrolled, grade: formatGrade(point.meanGrade) })
                         : t("line.enrolled", { n: point.enrolled })}</span>` : ""}</div>`).join("")
-                    + (near && onCourseClick ? `<div class="muted">${t(pointerType === "mouse" ? "line.openCourse" : "line.openCourseTouch")}</div>` : ""), event);
+                    + (hint ? `<div class="muted">${t(pointerType === "mouse" ? hint : `${hint}Touch`)}</div>` : ""), event);
             })
             .on("pointerdown", event => { pointerType = event.pointerType || "mouse"; })
             .on("click", event => {
                 const [pointerX, pointerY] = d3.pointer(event);
-                const near = nearestCourse(x, y, pointerX, pointerY);
+                const near = nearestSeries(x, y, pointerX, pointerY);
                 if (pointerType !== "mouse" && near !== armedCourse) {
                     armedCourse = near;
                     return;
                 }
                 armedCourse = null;
-                if (near && onCourseClick) {
+                if (near === AVERAGE_KEY && onAverageClick) {
+                    tooltip.hide();
+                    onAverageClick();
+                } else if (near && near !== AVERAGE_KEY && onCourseClick) {
                     tooltip.hide();
                     onCourseClick(near);
                 }
