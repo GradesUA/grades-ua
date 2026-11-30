@@ -25,7 +25,24 @@ const DEFAULT_LINE_METRIC = "pass";
 const LINE_VALUE = { pass: p => p.passRate, fail: p => p.failRate, grade: p => p.meanGrade };
 const formatKpi = (metric, value) => metric === "grade" ? formatGrade(value) : `${Math.round(value * 100)}%`;
 
-export function initDegreeManagement() {
+// filters live in the link (#/degree-management?department=...), so back, reload and shared links restore them
+function readLink(params) {
+    const keys = ["department", "cycle", "degree", "from", "to", "phase", "metric", "course"];
+    if (!keys.some(key => params.has(key))) return null;
+    return {
+        department: params.get("department") ?? "",
+        cycle: params.get("cycle") ?? "",
+        degree: params.get("degree"), // null: default degree, "": all degrees
+        from: params.has("from") ? +params.get("from") : null,
+        to: params.has("to") ? +params.get("to") : null,
+        phase: PHASES.includes(params.get("phase")) ? params.get("phase") : DEFAULT_PHASE,
+        metric: params.get("metric") in LINE_VALUE ? params.get("metric") : DEFAULT_LINE_METRIC,
+        courses: params.getAll("course"),
+    };
+}
+
+export function initDegreeManagement(params = new URLSearchParams()) {
+    const linked = readLink(params);
     const $ = id => document.getElementById(id);
     const elements = {
         department: $("filter-department"), degree: $("filter-degree"), cycle: $("filter-cycle"),
@@ -98,14 +115,14 @@ export function initDegreeManagement() {
         select.value = value;
     };
 
-    function populateDegrees(preferred) {
+    function populateDegrees(preferred, { allowAll = false } = {}) {
         const { cycle } = store.get();
         const counts = d3.rollup(departmentRows.filter(r => !cycle || r.cycle === cycle), v => v.length, r => r.degree);
         const degrees = Array.from(counts.keys()).sort(d3.ascending);
         const options = [{ value: "", label: t("dm.allDegrees") }, ...degrees.map(d => ({ value: d, label: d }))];
         const fallback = degrees.find(d => DEFAULT_DEGREE_PATTERN.test(d))
             ?? d3.greatest(degrees, d => counts.get(d)) ?? "";
-        const degree = degrees.includes(preferred) ? preferred : fallback;
+        const degree = degrees.includes(preferred) || (allowAll && preferred === "") ? preferred : fallback;
         setOptions(elements.degree, options, degree);
         return degree;
     }
@@ -126,7 +143,7 @@ export function initDegreeManagement() {
         return { yearFrom: from, yearTo: to };
     }
 
-    async function changeDepartment(departmentId, { keepRange = true } = {}) {
+    async function changeDepartment(departmentId, { keepRange = true, link = null } = {}) {
         const requestId = ++latestRequest;
         elements.scatterStatus.textContent = t("dm.loadingDepartment");
         elements.scatterStatus.hidden = false;
@@ -135,10 +152,14 @@ export function initDegreeManagement() {
             if (requestId !== latestRequest) return; // a newer request superseded this one
             departmentRows = rows;
             elements.department.value = departmentId;
+            elements.scatterStatus.hidden = true;
+            if (link) {
+                applyLink(departmentId, link);
+                return;
+            }
             populateCycles();
             const degree = populateDegrees(keepRange ? store.get().degree : "");
             const range = populateYears(keepRange ? store.get().yearFrom : null, keepRange ? store.get().yearTo : null);
-            elements.scatterStatus.hidden = true;
             store.set({ department: departmentId, cycle: "", degree, selectedCourses: NO_COURSES, ...range });
             refresh();
         } catch (error) {
@@ -146,6 +167,37 @@ export function initDegreeManagement() {
             console.error(error);
             elements.scatterStatus.textContent = t("dm.loadError");
         }
+    }
+
+    // restores the filters from a link; anything invalid for this department falls back to its default
+    function applyLink(departmentId, link) {
+        populateCycles(link.cycle);
+        store.set({ cycle: elements.cycle.value });
+        const degree = populateDegrees(link.degree ?? "", { allowAll: link.degree === "" });
+        const range = populateYears(link.from, link.to);
+        setOptions(elements.phase, phaseOptions(), link.phase);
+        const courses = [...new Set(link.courses)].slice(0, MAX_COURSES)
+            .map((course, i) => ({ course, color: SERIES_COLORS[i] }));
+        store.set({
+            department: departmentId, degree, phase: link.phase, lineMetric: link.metric,
+            selectedCourses: courses.length ? courses : NO_COURSES, ...range,
+        });
+        refresh(); // courses that are not in the scatter for these filters are dropped here
+    }
+
+    // writes the current filters into the link without a new navigation
+    function syncLink() {
+        if (!location.hash.startsWith("#/degree-management")) return; // another page is already loading
+        const { department, cycle, degree, yearFrom, yearTo, phase, lineMetric, selectedCourses } = store.get();
+        const query = new URLSearchParams({ department });
+        if (cycle) query.set("cycle", cycle);
+        query.set("degree", degree);
+        query.set("from", String(yearFrom));
+        query.set("to", String(yearTo));
+        if (phase !== DEFAULT_PHASE) query.set("phase", phase);
+        if (lineMetric !== DEFAULT_LINE_METRIC) query.set("metric", lineMetric);
+        selectedCourses.forEach(({ course }) => query.append("course", course));
+        history.replaceState(null, "", `#/degree-management?${query}`);
     }
 
     function filteredRows() {
@@ -167,6 +219,8 @@ export function initDegreeManagement() {
             store.set({ selectedCourses: state.selectedCourses.filter(s => visible.has(s.course)) });
             return; // the store update triggers refresh again
         }
+
+        syncLink();
 
         const median = d3.median(stats, s => s.enrolled) ?? 0;
         const critical = stats.filter(s => s.failRate >= 0.5 && s.enrolled >= median).length;
@@ -387,9 +441,10 @@ export function initDegreeManagement() {
     setOptions(elements.phase, phaseOptions(), DEFAULT_PHASE);
     loadDepartmentIndex().then(index => {
         departments = index;
+        const department = departments.some(d => d.id === linked?.department) ? linked.department : DEFAULT_DEPARTMENT;
         setOptions(elements.department,
-            departments.map(d => ({ value: d.id, label: `${d.id.toUpperCase()} - ${d.name}` })), DEFAULT_DEPARTMENT);
-        return changeDepartment(DEFAULT_DEPARTMENT, { keepRange: false });
+            departments.map(d => ({ value: d.id, label: `${d.id.toUpperCase()} - ${d.name}` })), department);
+        return changeDepartment(department, { keepRange: false, link: linked });
     }).catch(error => {
         console.error(error);
         elements.scatterStatus.textContent = t("dm.indexError");

@@ -89,7 +89,9 @@ export function initCourseRegence(params = new URLSearchParams()) {
 
     function selectCourse(courseName) {
         pendingCourse = "";
-        history.replaceState(null, "", courseName ? `#/course-regence?course=${encodeURIComponent(courseName)}` : "#/course-regence");
+        if (location.hash.startsWith("#/course-regence")) {
+            history.replaceState(null, "", courseName ? `#/course-regence?course=${encodeURIComponent(courseName)}` : "#/course-regence");
+        }
         elements.courseInput.value = courseName;
         elements.clearCourseBtn.hidden = !courseName;
         elements.courseBox.classList.remove("open");

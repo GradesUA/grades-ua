@@ -96,6 +96,7 @@ export function initQualityRetention(params = new URLSearchParams()) {
     }
 
     function syncLink() {
+        if (!location.hash.startsWith("#/quality-retention")) return;
         const { department, year } = store.get();
         const query = new URLSearchParams({ department });
         if (year) query.set("year", year);
